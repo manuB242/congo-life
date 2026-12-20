@@ -1,4 +1,8 @@
-# Unreal Engine generated folders
+# Godot generated folders
+.godot/
+.export/
+
+# Unreal Engine generated folders (legacy)
 Binaries/
 DerivedDataCache/
 Intermediate/
