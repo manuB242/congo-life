@@ -11,14 +11,14 @@ size = Vector3(25000, 0.2, 25000)
 material = SubResource("FloorMaterial")
 
 [sub_resource type="BoxShape3D" id="FloorShape"]
-size = Vector3(500, 0.2, 500)
+size = Vector3(25000, 0.2, 25000)
 
 [node name="Main" type="Node3D"]
 script = ExtResource("2_city")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.9, -0.55, 0)
-shadow_enabled = true
+shadow_enabled = false
 
 [node name="Ground" type="StaticBody3D" parent="."]
 position = Vector3(0, -0.1, 0)
