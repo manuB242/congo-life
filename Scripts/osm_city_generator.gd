@@ -107,7 +107,7 @@ func _is_area_feature(properties: Dictionary) -> bool:
 	return properties.has("landuse") or properties.has("natural") or properties.has("leisure") or properties.has("water") or properties.get("aeroway", "") == "apron"
 
 func _is_poi(properties: Dictionary) -> bool:
-	return properties.has("amenity") or properties.has("shop") or properties.has("tourism") or properties.has("place") or properties.has("healthcare") or properties.has("historic")
+	return properties.has("amenity") or properties.has("shop") or properties.has("tourism") or properties.has("place") or properties.has("healthcare") or properties.has("historic") or properties.get("aeroway", "") in ["aerodrome", "terminal"]
 
 func _area_material(properties: Dictionary) -> StandardMaterial3D:
 	if properties.has("water") or properties.get("natural", "") == "water":
