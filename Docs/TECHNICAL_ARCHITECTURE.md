@@ -10,10 +10,10 @@ This is a provisional engineering decision, not a guarantee that the existing PC
 
 - `project.godot`: Godot project configuration, Compatibility renderer.
 - `Scenes/Main.tscn`: main scene, floor, directional light and player.
-- `Scripts/city_generator.gd`: runtime-generated first street blockout with road markings, sidewalks, low-rise buildings, shopfronts, streetlights, bins, trees, a bus shelter and simple parked cars.
+- `Scripts/city_generator.gd`: runtime-generated first street blockout with road markings, sidewalks, low-rise buildings, shopfronts, streetlights, bins, trees, a bus shelter, simple parked cars, and a separate Maya-Maya airport landmark blockout with runway, terminal, apron, control tower, hangar and static aircraft silhouette.
 - `Scripts/player.gd`: CharacterBody3D movement, gravity and runtime keyboard input actions.
 
-The procedural district is a first geometric blockout using primitive meshes and simple materials. It is not photorealistic and is not yet comparable to Call of Duty. The scaffold is committed but has not yet been opened or tested in Godot Editor. No APK exists.
+The procedural district and Maya-Maya airport are geometric blockouts using primitive meshes and simple materials. The airport is an approximate game-inspired landmark, not an exact reconstruction or surveyed layout. Neither area is photorealistic or comparable to Call of Duty. The scaffold is committed but has not yet been opened or tested in Godot Editor. No APK exists.
 
 ## 3. Planned modules
 
