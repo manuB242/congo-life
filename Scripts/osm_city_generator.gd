@@ -193,21 +193,21 @@ func _add_linear_feature(coords: Array, properties: Dictionary) -> void:
 	if coords.size() < 2:
 		return
 	var feature_type := "road"
-	var class_name := str(properties.get("highway", ""))
+	var road_class := str(properties.get("highway", ""))
 	var width := 3.2
 	if properties.has("waterway"):
 		feature_type = "water"
-		class_name = str(properties["waterway"])
-		width = 2.0 if class_name in ["stream", "drain", "ditch"] else 8.0
+		road_class = str(properties["waterway"])
+		width = 2.0 if road_class in ["stream", "drain", "ditch"] else 8.0
 	elif properties.has("railway"):
 		feature_type = "rail"
-		class_name = str(properties["railway"])
+		road_class = str(properties["railway"])
 		width = 2.5
 	elif properties.has("aeroway"):
-		class_name = str(properties["aeroway"])
-		width = 36.0 if class_name == "runway" else (16.0 if class_name == "taxiway" else 8.0)
+		road_class = str(properties["aeroway"])
+		width = 36.0 if road_class == "runway" else (16.0 if road_class == "taxiway" else 8.0)
 	else:
-		match class_name:
+		match road_class:
 			"motorway", "trunk": width = 11.0
 			"primary": width = 8.0
 			"secondary": width = 6.5
