@@ -85,7 +85,7 @@ func _load_map() -> void:
 	# Keep only valid feature dictionaries before sorting to avoid malformed-source crashes.
 	var features: Array[Dictionary] = []
 	for item in raw_features:
-		if item is Dictionary and item.get("geometry") is Dictionary:
+		if item is Dictionary and item.get("geometry") is Dictionary and item.get("properties", {}) is Dictionary:
 			features.append(item)
 	if features.is_empty():
 		push_warning("Brazzaville GeoJSON contains no usable features.")
@@ -159,14 +159,14 @@ func _feature_distance_m(coords: Variant, kind: String) -> float:
 				point = coords[int(coords.size() / 2)]
 		"Polygon":
 			if coords is Array and not coords.is_empty() and coords[0] is Array:
-				var ring: Array = coords[0]
-				if not ring.is_empty():
-					point = ring[int(ring.size() / 2)]
+				var polygon_ring: Array = coords[0]
+				if not polygon_ring.is_empty() and polygon_ring[polygon_ring.size() / 2] is Array:
+					point = polygon_ring[int(polygon_ring.size() / 2)]
 		"MultiPolygon":
-			if coords is Array and not coords.is_empty() and coords[0] is Array and not coords[0].is_empty():
-				var ring: Array = coords[0][0]
-				if not ring.is_empty():
-					point = ring[ring.size() / 2]
+			if coords is Array and not coords.is_empty() and coords[0] is Array and not coords[0].is_empty() and coords[0][0] is Array:
+				var multi_ring: Array = coords[0][0]
+				if not multi_ring.is_empty() and multi_ring[multi_ring.size() / 2] is Array:
+					point = multi_ring[int(multi_ring.size() / 2)]
 	if point.size() < 2:
 		return INF
 	var local := _to_local(float(point[1]), float(point[0]))
@@ -295,7 +295,7 @@ func _add_linear_feature(coords: Array, properties: Dictionary) -> void:
 		add_child(mesh_instance)
 
 func _add_area(rings: Array, properties: Dictionary) -> void:
-	if rings.is_empty() or rings[0].size() < 4:
+	if rings.is_empty() or not (rings[0] is Array) or rings[0].size() < 4:
 		return
 	var ring: Array = rings[0]
 	if ring.size() > 600:
@@ -345,7 +345,7 @@ func _add_poi(coords: Array, properties: Dictionary) -> void:
 	add_child(marker)
 
 func _add_building(rings: Array, properties: Dictionary) -> void:
-	if rings.is_empty() or rings[0].size() < 4:
+	if rings.is_empty() or not (rings[0] is Array) or rings[0].size() < 4:
 		return
 	var ring: Array = rings[0]
 	var min_x := INF
