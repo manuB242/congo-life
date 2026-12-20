@@ -19,11 +19,13 @@ func _ready() -> void:
 	capsule.radius = 0.35
 	capsule.height = 1.8
 	collision_shape.shape = capsule
+	collision_shape.position = Vector3(0, 0.9, 0)
 
 	var mesh := CapsuleMesh.new()
 	mesh.radius = 0.35
 	mesh.height = 1.8
 	body_mesh.mesh = mesh
+	body_mesh.position = Vector3(0, 0.9, 0)
 
 func _physics_process(delta: float) -> void:
 	if not is_on_floor():
