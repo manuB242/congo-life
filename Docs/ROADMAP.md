@@ -11,6 +11,7 @@
 - [ ] Verify the player can move and the camera follows.
 - [ ] Add mobile on-screen controls.
 - [ ] Create a compact Brazzaville-inspired test area.
+- [x] Add a first Maya-Maya airport landmark blockout (runway, terminal, control tower, hangar and static aircraft silhouette).
 - [ ] Add basic interaction.
 - [ ] Export and test an Android build on the target phone.
 - [ ] Profile performance and memory.
