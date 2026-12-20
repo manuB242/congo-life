@@ -10,10 +10,10 @@ extends Node3D
 @export var city_radius_m := 2800.0
 @export var airport_radius_m := 7000.0
 # Conservative defaults for low-memory Android devices. Increase only after profiling.
-@export var max_buildings := 800
-@export var max_areas := 300
-@export var max_points_of_interest := 250
-@export var max_linear_features := 1200
+@export var max_buildings := 600
+@export var max_areas := 180
+@export var max_points_of_interest := 120
+@export var max_linear_features := 650
 
 var road_material := StandardMaterial3D.new()
 var water_material := StandardMaterial3D.new()
@@ -70,6 +70,10 @@ func _load_map() -> void:
 	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("features"):
 		push_error("Invalid Brazzaville GeoJSON file.")
 		return
+
+	# Sort important airport geometry and major roads first, then nearby city features.
+	# This makes the first mobile build useful without instantiating the entire metropolitan area.
+	parsed["features"].sort_custom(func(a, b): return _feature_priority_distance(a) < _feature_priority_distance(b))
 
 	var building_count := 0
 	var area_count := 0
@@ -137,6 +141,30 @@ func _feature_distance_m(coords: Variant, kind: String) -> float:
 		return INF
 	var local := _to_local(float(point[1]), float(point[0]))
 	return Vector2(local.x, local.z).length()
+
+
+func _feature_priority_distance(feature: Dictionary) -> float:
+	var properties: Dictionary = feature.get("properties", {})
+	var priority := 2.0
+	if properties.has("aeroway"):
+		priority = 0.0
+	elif str(properties.get("highway", "")) in ["motorway", "trunk", "primary", "secondary"]:
+		priority = 1.0
+	var coordinate := _find_first_coordinate(feature.get("geometry", {}).get("coordinates", []))
+	var distance_squared := 1.0e12
+	if coordinate.x > -900.0:
+		distance_squared = _to_local(coordinate.y, coordinate.x).length_squared()
+	return priority * 1.0e12 + distance_squared
+
+func _find_first_coordinate(value: Variant) -> Vector2:
+	if value is Array:
+		if value.size() >= 2 and (value[0] is float or value[0] is int) and (value[1] is float or value[1] is int):
+			return Vector2(float(value[0]), float(value[1]))
+		for child in value:
+			var found := _find_first_coordinate(child)
+			if found.x > -900.0:
+				return found
+	return Vector2(-999.0, -999.0)
 
 func _is_area_feature(properties: Dictionary) -> bool:
 	return properties.has("landuse") or properties.has("natural") or properties.has("leisure") or properties.has("water") or properties.get("aeroway", "") == "apron"
