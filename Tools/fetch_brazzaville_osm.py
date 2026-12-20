@@ -27,7 +27,7 @@ MAX_ROADS = 12000
 MAX_POIS = 3000
 
 USEFUL_TAGS = {
-    "building", "building:levels", "height", "name", "highway", "surface",
+    "building", "building:part", "building:levels", "height", "name", "highway", "surface",
     "oneway", "lanes", "maxspeed", "landuse", "natural", "leisure",
     "water", "waterway", "aeroway", "railway", "amenity", "shop",
     "tourism", "place", "healthcare", "historic", "addr:street",
@@ -89,7 +89,7 @@ def main() -> int:
         kind = geom.get("type")
         props = feature.get("properties") or {}
         tags = {key: value for key, value in props.items() if key in USEFUL_TAGS and value not in (None, "")}
-        if not tags or kind not in {"Point", "LineString", "Polygon"}:
+        if not tags or kind not in {"Point", "LineString", "Polygon", "MultiPolygon"}:
             continue
         compact = {
             "type": "Feature",
@@ -97,9 +97,9 @@ def main() -> int:
             "properties": tags,
             "geometry": geom,
         }
-        if "building" in tags and kind == "Polygon":
+        if ("building" in tags or "building:part" in tags) and kind in {"Polygon", "MultiPolygon"}:
             buildings.append(compact)
-        elif kind == "Polygon" and any(k in tags for k in ("landuse", "natural", "leisure", "water", "aeroway")):
+        elif kind in {"Polygon", "MultiPolygon"} and any(k in tags for k in ("landuse", "natural", "leisure", "water", "aeroway")):
             areas.append(compact)
         elif kind == "LineString" and any(k in tags for k in ("highway", "aeroway", "waterway", "railway")):
             roads.append(compact)
