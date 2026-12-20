@@ -1,36 +1,34 @@
 # CONGO LIFE — Development Roadmap
 
-The roadmap is provisional. Each milestone must be tested before the next stage expands the scope.
-
-## Phase 0 — Project foundation
-- [x] Create GitHub repository.
-- [x] Add initial project documentation.
-- [ ] Decide the first prototype area and gameplay focus.
-- [ ] Confirm the available development computer and target Android device.
-- [ ] Validate the engine and toolchain.
+## Phase 0 — Foundation
+- [x] Create GitHub repository and initial documentation.
+- [x] Select Godot 4.x as the provisional engine.
+- [x] Add a minimal Godot project scaffold on `engine/godot4-migration`.
+- [ ] Open the project in Godot Editor and validate the scene and script.
+- [ ] Confirm development computer and Android export toolchain.
 
 ## Phase 1 — Prototype 0.1
-- [ ] Create the Unreal project on a suitable computer.
-- [ ] Add a third-person player character.
-- [ ] Build one compact test environment.
-- [ ] Implement camera, walking and running.
-- [ ] Test collision and basic interaction.
-- [ ] Package and test on Android.
+- [ ] Verify the player can move and the camera follows.
+- [ ] Add mobile on-screen controls.
+- [ ] Create a compact Brazzaville-inspired test area.
+- [ ] Add basic interaction.
+- [ ] Export and test an Android build on the target phone.
+- [ ] Profile performance and memory.
 
-**Exit criteria:** a stable, small third-person Android prototype.
+**Exit criteria:** a stable small third-person Android prototype. Files in GitHub alone do not count as a playable build.
 
 ## Phase 2 — First playable slice
 - [ ] Add one simple mission.
 - [ ] Add one non-player character interaction.
-- [ ] Add a basic user interface.
-- [ ] Improve environment identity using researched references.
+- [ ] Add a basic HUD and pause menu.
+- [ ] Add researched environmental details.
 - [ ] Profile and optimize on target hardware.
 
 ## Phase 3 — City systems
 - [ ] Expand the playable district.
 - [ ] Prototype a vehicle.
 - [ ] Add selected ambient city activity.
-- [ ] Add save/load and basic progression.
+- [ ] Add local save/load and basic progression.
 
 ## Phase 4 — Expansion
 - [ ] Evaluate additional districts and world streaming.
@@ -40,4 +38,4 @@ The roadmap is provisional. Each milestone must be tested before the next stage 
 
 ## Working rule
 
-Do not mark a feature complete because code or assets exist. Mark it complete only after it has been tested in the running game on the intended platform.
+A feature is complete only after it has been opened, run and tested in the game on the intended platform.
