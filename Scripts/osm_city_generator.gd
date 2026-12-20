@@ -64,32 +64,59 @@ func _to_local(lat: float, lon: float) -> Vector3:
 
 func _load_map() -> void:
 	if not FileAccess.file_exists(source_path):
-		push_warning("Brazzaville OSM data not found. Run Tools/fetch_brazzaville_osm.py first.")
-		return
-	var parsed = JSON.parse_string(FileAccess.get_file_as_string(source_path))
-	if typeof(parsed) != TYPE_DICTIONARY or not parsed.has("features"):
-		push_error("Invalid Brazzaville GeoJSON file.")
+		push_warning("Brazzaville OSM data not found. Using the handcrafted fallback city.")
 		return
 
-	# Sort important airport geometry and major roads first, then nearby city features.
-	# This makes the first mobile build useful without instantiating the entire metropolitan area.
-	parsed["features"].sort_custom(func(a, b): return _feature_priority_distance(a) < _feature_priority_distance(b))
+	var file := FileAccess.open(source_path, FileAccess.READ)
+	if file == null:
+		push_error("Could not open Brazzaville GeoJSON: " + source_path)
+		return
 
-	var building_count := 0
-	var area_count := 0
-	var poi_count := 0
-	var road_count := 0
-	for feature in parsed["features"]:
-		if typeof(feature) != TYPE_DICTIONARY:
+	var parsed: Variant = JSON.parse_string(file.get_as_text())
+	file.close()
+	if not (parsed is Dictionary):
+		push_error("Invalid Brazzaville GeoJSON: root must be an object.")
+		return
+	var raw_features: Variant = parsed.get("features", null)
+	if not (raw_features is Array):
+		push_error("Invalid Brazzaville GeoJSON: 'features' must be an array.")
+		return
+
+	# Keep only valid feature dictionaries before sorting to avoid malformed-source crashes.
+	var features: Array[Dictionary] = []
+	for item in raw_features:
+		if item is Dictionary and item.get("geometry") is Dictionary:
+			features.append(item)
+	if features.is_empty():
+		push_warning("Brazzaville GeoJSON contains no usable features.")
+		return
+
+	# Airport geometry and major roads are prioritized before nearby city details.
+	features.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return _feature_priority_distance(a) < _feature_priority_distance(b)
+	)
+
+	var building_count: int = 0
+	var area_count: int = 0
+	var poi_count: int = 0
+	var road_count: int = 0
+	for feature: Dictionary in features:
+		var properties_variant: Variant = feature.get("properties", {})
+		var geometry_variant: Variant = feature.get("geometry", {})
+		if not (properties_variant is Dictionary) or not (geometry_variant is Dictionary):
 			continue
-		var properties: Dictionary = feature.get("properties", {})
-		var geometry: Dictionary = feature.get("geometry", {})
-		var kind := str(geometry.get("type", ""))
-		var coords = geometry.get("coordinates", [])
-		var feature_distance := _feature_distance_m(coords, kind)
-		var feature_radius := airport_radius_m if properties.has("aeroway") else city_radius_m
+		var properties: Dictionary = properties_variant
+		var geometry: Dictionary = geometry_variant
+		var kind: String = str(geometry.get("type", ""))
+		var coords: Variant = geometry.get("coordinates", [])
+		if not (coords is Array):
+			continue
+
+		var feature_distance: float = _feature_distance_m(coords, kind)
+		var feature_radius: float = airport_radius_m if properties.has("aeroway") else city_radius_m
 		if feature_distance > feature_radius:
 			continue
+
 		if (properties.has("building") or properties.has("building:part")) and building_count < max_buildings:
 			if kind == "Polygon":
 				_add_building(coords, properties)
@@ -98,8 +125,9 @@ func _load_map() -> void:
 				for polygon in coords:
 					if building_count >= max_buildings:
 						break
-					_add_building(polygon, properties)
-					building_count += 1
+					if polygon is Array:
+						_add_building(polygon, properties)
+						building_count += 1
 		elif _is_area_feature(properties) and area_count < max_areas:
 			if kind == "Polygon":
 				_add_area(coords, properties)
@@ -108,14 +136,16 @@ func _load_map() -> void:
 				for polygon in coords:
 					if area_count >= max_areas:
 						break
-					_add_area(polygon, properties)
-					area_count += 1
+					if polygon is Array:
+						_add_area(polygon, properties)
+						area_count += 1
 		elif kind == "LineString" and road_count < max_linear_features and (properties.has("highway") or properties.has("aeroway") or properties.has("waterway") or properties.has("railway")):
 			_add_linear_feature(coords, properties)
 			road_count += 1
 		elif kind == "Point" and _is_poi(properties) and poi_count < max_points_of_interest:
 			_add_poi(coords, properties)
 			poi_count += 1
+
 	print("CONGO LIFE OSM import: ", building_count, " buildings, ", area_count, " areas, ", road_count, " line features, ", poi_count, " POIs.")
 
 func _feature_distance_m(coords: Variant, kind: String) -> float:
