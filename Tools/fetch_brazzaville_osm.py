@@ -103,7 +103,7 @@ def main() -> int:
             areas.append(compact)
         elif kind == "LineString" and any(k in tags for k in ("highway", "aeroway", "waterway", "railway")):
             roads.append(compact)
-        elif kind == "Point" and any(k in tags for k in ("amenity", "shop", "tourism", "place", "healthcare", "historic")):
+        elif kind == "Point" and any(k in tags for k in ("amenity", "shop", "tourism", "place", "healthcare", "historic", "aeroway")):
             pois.append(compact)
 
     buildings = sorted(buildings, key=stable_key)[:MAX_BUILDINGS]
