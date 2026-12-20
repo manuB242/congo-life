@@ -75,12 +75,26 @@ func _load_map() -> void:
 		var geometry: Dictionary = feature.get("geometry", {})
 		var kind := str(geometry.get("type", ""))
 		var coords = geometry.get("coordinates", [])
-		if properties.has("building") and kind == "Polygon" and building_count < max_buildings:
-			_add_building(coords, properties)
-			building_count += 1
-		elif kind == "Polygon" and _is_area_feature(properties) and area_count < max_areas:
-			_add_area(coords, properties)
-			area_count += 1
+		if (properties.has("building") or properties.has("building:part")) and building_count < max_buildings:
+			if kind == "Polygon":
+				_add_building(coords, properties)
+				building_count += 1
+			elif kind == "MultiPolygon":
+				for polygon in coords:
+					if building_count >= max_buildings:
+						break
+					_add_building(polygon, properties)
+					building_count += 1
+		elif _is_area_feature(properties) and area_count < max_areas:
+			if kind == "Polygon":
+				_add_area(coords, properties)
+				area_count += 1
+			elif kind == "MultiPolygon":
+				for polygon in coords:
+					if area_count >= max_areas:
+						break
+					_add_area(polygon, properties)
+					area_count += 1
 		elif kind == "LineString" and (properties.has("highway") or properties.has("aeroway") or properties.has("waterway") or properties.has("railway")):
 			_add_linear_feature(coords, properties)
 			road_count += 1
