@@ -7,9 +7,11 @@ extends Node3D
 @export var origin_lat := -4.263
 @export var origin_lon := 15.243
 @export var road_width_scale := 1.0
-@export var max_buildings := 12000
-@export var max_areas := 2500
-@export var max_points_of_interest := 3000
+# Conservative defaults for low-memory Android devices. Increase only after profiling.
+@export var max_buildings := 800
+@export var max_areas := 300
+@export var max_points_of_interest := 250
+@export var max_linear_features := 1200
 
 var road_material := StandardMaterial3D.new()
 var water_material := StandardMaterial3D.new()
@@ -95,7 +97,7 @@ func _load_map() -> void:
 						break
 					_add_area(polygon, properties)
 					area_count += 1
-		elif kind == "LineString" and (properties.has("highway") or properties.has("aeroway") or properties.has("waterway") or properties.has("railway")):
+		elif kind == "LineString" and road_count < max_linear_features and (properties.has("highway") or properties.has("aeroway") or properties.has("waterway") or properties.has("railway")):
 			_add_linear_feature(coords, properties)
 			road_count += 1
 		elif kind == "Point" and _is_poi(properties) and poi_count < max_points_of_interest:
