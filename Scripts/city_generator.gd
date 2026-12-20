@@ -12,9 +12,11 @@ var materials: Dictionary = {}
 func _ready() -> void:
 	_create_materials()
 	_build_street()
+	_build_crosswalks()
 	_build_buildings()
 	_build_street_furniture()
 	_build_vegetation()
+	_build_palm_trees()
 	_build_parked_vehicles()
 
 func _create_materials() -> void:
@@ -87,13 +89,22 @@ func _sphere(parent: Node3D, radius: float, pos: Vector3, mat: Material, scale: 
 
 func _build_street() -> void:
 	_box(self, Vector3(12.0, 0.12, ROAD_LENGTH), Vector3(0, 0.02, 0), materials["asphalt"], "MainAsphaltRoad")
-	_box(self, Vector3(0.16, 0.025, ROAD_LENGTH), Vector3(0, 0.095, 0), materials["yellow"], "CenterRoadMarking")
+	_box(self, Vector3(0.12, 0.025, ROAD_LENGTH), Vector3(-5.35, 0.095, 0), materials["yellow"], "RoadEdgeLine")
+	_box(self, Vector3(0.12, 0.025, ROAD_LENGTH), Vector3(5.35, 0.095, 0), materials["yellow"], "RoadEdgeLine")
 	for z in range(-46, 47, 10):
-		_box(self, Vector3(0.13, 0.025, 4.0), Vector3(0, 0.105, float(z)), materials["white"], "LaneDash")
+		_box(self, Vector3(0.13, 0.025, 4.0), Vector3(0, 0.105, float(z)), materials["white"], "CenterLaneDash")
 	for side in [-1.0, 1.0]:
 		_box(self, Vector3(0.35, 0.28, ROAD_LENGTH), Vector3(side * 6.15, 0.14, 0), materials["curb"], "RaisedCurb")
 		_box(self, Vector3(4.0, 0.22, ROAD_LENGTH), Vector3(side * 8.3, 0.11, 0), materials["concrete"], "Sidewalk")
 		_box(self, Vector3(0.12, 0.018, ROAD_LENGTH), Vector3(side * 10.35, 0.23, 0), materials["curb"], "SidewalkEdge")
+
+
+func _build_crosswalks() -> void:
+	# Two pedestrian crossings at the ends of the small commercial block.
+	for crossing_z in [-30.0, 30.0]:
+		for stripe in range(7):
+			var x := -4.5 + float(stripe) * 1.5
+			_box(self, Vector3(0.85, 0.025, 3.2), Vector3(x, 0.105, crossing_z), materials["white"], "PedestrianCrossingStripe")
 
 func _build_buildings() -> void:
 	var wall_mats: Array[Material] = [materials["wall_a"], materials["wall_b"], materials["wall_c"], materials["wall_d"]]
@@ -126,6 +137,7 @@ func _build_buildings() -> void:
 			# Street-level shopfronts and simple signboards.
 			_box(building, Vector3(0.18, 2.2, 3.6), Vector3(front * (depth / 2.0 + 0.1), 1.25, -2.4), materials["glass"], "ShopfrontGlass")
 			_box(building, Vector3(0.24, 0.65, 4.5), Vector3(front * (depth / 2.0 + 0.18), 2.75, -2.4), shop_mats[i % shop_mats.size()], "ShopSignPanel")
+			_box(building, Vector3(1.15, 0.12, 4.2), Vector3(front * (depth / 2.0 + 0.72), 2.05, -2.4), materials["shop_red"] if i % 2 == 0 else materials["shop_blue"], "ShopAwning")
 			_box(building, Vector3(0.22, 2.25, 1.15), Vector3(front * (depth / 2.0 + 0.12), 1.2, 3.6), materials["dark"], "ShopDoor")
 			# External air-conditioning units add small-scale facade detail.
 			if i % 2 == 0:
@@ -156,6 +168,21 @@ func _build_vegetation() -> void:
 			_cylinder(tree, 0.22, 3.2, Vector3(0, 1.6, 0), materials["trunk"], "TreeTrunk")
 			_sphere(tree, 1.45, Vector3(0, 3.5, 0), materials["leaf"], Vector3(1.0, 0.9, 1.0))
 			_sphere(tree, 1.05, Vector3(0.65, 3.8, 0.25), materials["leaf_light"], Vector3(1.0, 0.85, 1.0))
+
+
+func _build_palm_trees() -> void:
+	# Stylized palms help establish a Central African streetscape silhouette.
+	for side in [-1.0, 1.0]:
+		for z in [-30.0, 6.0, 30.0]:
+			var palm := Node3D.new()
+			palm.position = Vector3(side * 12.0, 0, z)
+			add_child(palm)
+			_cylinder(palm, 0.18, 5.2, Vector3(0, 2.6, 0), materials["trunk"], "PalmTrunk")
+			for frond in range(7):
+				var angle := TAU * float(frond) / 7.0
+				var leaf := _box(palm, Vector3(0.16, 0.10, 2.7), Vector3(sin(angle) * 0.85, 5.05, cos(angle) * 0.85), materials["leaf_light"], "PalmFrond")
+				leaf.rotation.y = angle
+				leaf.rotation.x = -0.22
 
 func _build_parked_vehicles() -> void:
 	_make_car(Vector3(-4.4, 0, -20), materials["car_white"], "TaxiSedan")
