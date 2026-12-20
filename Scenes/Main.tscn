@@ -28,13 +28,13 @@ mesh = SubResource("FloorMesh")
 shape = SubResource("FloorShape")
 
 [node name="Player" type="CharacterBody3D" parent="."]
-position = Vector3(0, 1.2, 0)
+position = Vector3(0, 0.9, 0)
 script = ExtResource("1_player")
 
 [node name="CollisionShape3D" type="CollisionShape3D" parent="Player"]
 
 [node name="BodyMesh" type="MeshInstance3D" parent="Player"]
-position = Vector3(0, 0.9, 0)
+position = Vector3(0, 0, 0)
 
 [node name="CameraPivot" type="Node3D" parent="Player"]
 position = Vector3(0, 1.5, 0)
