@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Download a compact administrative-area extract for the CONGO LIFE prototype.
 
-The preferred query uses the OpenStreetMap administrative area named Brazzaville,
-which avoids including Kinshasa across the Congo River. A broad bbox fallback is
-kept only for cases where Overpass has no Brazzaville area available.
+The query uses the OpenStreetMap administrative area named Brazzaville, which
+avoids including Kinshasa across the Congo River. Multiple public Overpass
+instances are tried in sequence to handle temporary server outages.
 """
 from __future__ import annotations
 
