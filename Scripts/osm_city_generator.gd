@@ -8,19 +8,46 @@ extends Node3D
 @export var origin_lon := 15.243
 @export var road_width_scale := 1.0
 @export var max_buildings := 12000
+@export var max_areas := 2500
+@export var max_points_of_interest := 3000
 
 var road_material := StandardMaterial3D.new()
+var water_material := StandardMaterial3D.new()
+var rail_material := StandardMaterial3D.new()
+var area_materials: Dictionary = {}
 var building_materials: Array[StandardMaterial3D] = []
+var poi_material := StandardMaterial3D.new()
 
 func _ready() -> void:
 	road_material.albedo_color = Color("#45484b")
 	road_material.roughness = 0.95
+	water_material.albedo_color = Color("#397f9d")
+	water_material.roughness = 0.7
+	rail_material.albedo_color = Color("#77716b")
+	rail_material.roughness = 0.9
+	poi_material.albedo_color = Color("#e5a63b")
 	for hex in ["#c9b69a", "#d2d0c4", "#b7a18a", "#b8c0b2", "#c6b7a5"]:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(hex)
 		mat.roughness = 0.92
 		building_materials.append(mat)
+	area_materials = {
+		"water": _make_material("#397f9d"),
+		"park": _make_material("#548653"),
+		"forest": _make_material("#426b45"),
+		"residential": _make_material("#a79b83"),
+		"commercial": _make_material("#9d866d"),
+		"industrial": _make_material("#85878a"),
+		"airport": _make_material("#777b80"),
+		"other": _make_material("#a2a08d")
+	}
 	_load_map()
+
+func _make_material(hex: String) -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = Color(hex)
+	mat.roughness = 1.0
+	return mat
 
 func _to_local(lat: float, lon: float) -> Vector3:
 	var x := (lon - origin_lon) * 111320.0 * cos(deg_to_rad(origin_lat))
@@ -37,33 +64,84 @@ func _load_map() -> void:
 		return
 
 	var building_count := 0
+	var area_count := 0
+	var poi_count := 0
+	var road_count := 0
 	for feature in parsed["features"]:
 		if typeof(feature) != TYPE_DICTIONARY:
 			continue
 		var properties: Dictionary = feature.get("properties", {})
 		var geometry: Dictionary = feature.get("geometry", {})
 		var kind := str(geometry.get("type", ""))
-		if (properties.has("highway") or properties.has("aeroway")) and kind == "LineString":
-			_add_road(geometry.get("coordinates", []), str(properties.get("highway", properties.get("aeroway", "residential"))))
-		elif properties.has("building") and kind == "Polygon" and building_count < max_buildings:
-			_add_building(geometry.get("coordinates", []), properties)
+		var coords = geometry.get("coordinates", [])
+		if properties.has("building") and kind == "Polygon" and building_count < max_buildings:
+			_add_building(coords, properties)
 			building_count += 1
-	print("CONGO LIFE OSM import: ", building_count, " buildings processed.")
+		elif kind == "Polygon" and _is_area_feature(properties) and area_count < max_areas:
+			_add_area(coords, properties)
+			area_count += 1
+		elif kind == "LineString" and (properties.has("highway") or properties.has("aeroway") or properties.has("waterway") or properties.has("railway")):
+			_add_linear_feature(coords, properties)
+			road_count += 1
+		elif kind == "Point" and _is_poi(properties) and poi_count < max_points_of_interest:
+			_add_poi(coords, properties)
+			poi_count += 1
+	print("CONGO LIFE OSM import: ", building_count, " buildings, ", area_count, " areas, ", road_count, " line features, ", poi_count, " POIs.")
 
-func _add_road(coords: Array, highway_type: String) -> void:
+func _is_area_feature(properties: Dictionary) -> bool:
+	return properties.has("landuse") or properties.has("natural") or properties.has("leisure") or properties.has("water") or properties.get("aeroway", "") == "apron"
+
+func _is_poi(properties: Dictionary) -> bool:
+	return properties.has("amenity") or properties.has("shop") or properties.has("tourism") or properties.has("place") or properties.has("healthcare") or properties.has("historic")
+
+func _area_material(properties: Dictionary) -> StandardMaterial3D:
+	if properties.has("water") or properties.get("natural", "") == "water":
+		return area_materials["water"]
+	if properties.get("leisure", "") in ["park", "garden", "nature_reserve", "playground"] or properties.get("landuse", "") == "grass":
+		return area_materials["park"]
+	if properties.get("landuse", "") == "forest" or properties.get("natural", "") in ["wood", "scrub"]:
+		return area_materials["forest"]
+	if properties.get("aeroway", "") == "apron":
+		return area_materials["airport"]
+	if properties.get("landuse", "") in ["residential", "allotments"]:
+		return area_materials["residential"]
+	if properties.get("landuse", "") in ["commercial", "retail"]:
+		return area_materials["commercial"]
+	if properties.get("landuse", "") in ["industrial", "construction"]:
+		return area_materials["industrial"]
+	return area_materials["other"]
+
+func _add_linear_feature(coords: Array, properties: Dictionary) -> void:
 	if coords.size() < 2:
 		return
+	var feature_type := "road"
+	var class_name := str(properties.get("highway", ""))
 	var width := 3.2
-	match highway_type:
-		"motorway", "trunk": width = 11.0
-		"primary": width = 8.0
-		"secondary": width = 6.5
-		"tertiary": width = 5.0
-		"residential", "unclassified": width = 3.6
-		"service": width = 2.5
-		"runway": width = 36.0
-		"taxiway": width = 16.0
+	if properties.has("waterway"):
+		feature_type = "water"
+		class_name = str(properties["waterway"])
+		width = 2.0 if class_name in ["stream", "drain", "ditch"] else 8.0
+	elif properties.has("railway"):
+		feature_type = "rail"
+		class_name = str(properties["railway"])
+		width = 2.5
+	elif properties.has("aeroway"):
+		class_name = str(properties["aeroway"])
+		width = 36.0 if class_name == "runway" else (16.0 if class_name == "taxiway" else 8.0)
+	else:
+		match class_name:
+			"motorway", "trunk": width = 11.0
+			"primary": width = 8.0
+			"secondary": width = 6.5
+			"tertiary": width = 5.0
+			"residential", "unclassified": width = 3.6
+			"service": width = 2.5
 	width *= road_width_scale
+	var material: Material = road_material
+	if feature_type == "water":
+		material = water_material
+	elif feature_type == "rail":
+		material = rail_material
 	for i in range(coords.size() - 1):
 		var a: Array = coords[i]
 		var b: Array = coords[i + 1]
@@ -77,12 +155,62 @@ func _add_road(coords: Array, highway_type: String) -> void:
 			continue
 		var mesh_instance := MeshInstance3D.new()
 		var mesh := BoxMesh.new()
-		mesh.size = Vector3(width, 0.12, length)
+		mesh.size = Vector3(width, 0.16, length)
 		mesh_instance.mesh = mesh
-		mesh_instance.material_override = road_material
-		mesh_instance.position = (start + finish) * 0.5 + Vector3.UP * 0.03
+		mesh_instance.material_override = material
+		mesh_instance.position = (start + finish) * 0.5 + Vector3.UP * (0.06 if feature_type == "water" else 0.03)
 		mesh_instance.rotation.y = atan2(delta.x, delta.z)
 		add_child(mesh_instance)
+
+func _add_area(rings: Array, properties: Dictionary) -> void:
+	if rings.is_empty() or rings[0].size() < 4:
+		return
+	var ring: Array = rings[0]
+	if ring.size() > 600:
+		return
+	var points := PackedVector2Array()
+	var center := Vector2.ZERO
+	for point in ring:
+		if point.size() < 2:
+			continue
+		var local := _to_local(float(point[1]), float(point[0]))
+		points.append(Vector2(local.x, local.z))
+		center += Vector2(local.x, local.z)
+	if points.size() < 3:
+		return
+	var indices := Geometry2D.triangulate_polygon(points)
+	if indices.is_empty():
+		return
+	center /= float(points.size())
+	var vertices := PackedVector3Array()
+	for index in indices:
+		var p := points[index]
+		vertices.append(Vector3(p.x - center.x, 0.005, p.y - center.y))
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = vertices
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	var instance := MeshInstance3D.new()
+	instance.mesh = mesh
+	instance.material_override = _area_material(properties)
+	instance.position = Vector3(center.x, 0.0, center.y)
+	add_child(instance)
+
+func _add_poi(coords: Array, properties: Dictionary) -> void:
+	if coords.size() < 2:
+		return
+	var p := _to_local(float(coords[1]), float(coords[0]))
+	var marker := MeshInstance3D.new()
+	var mesh := CylinderMesh.new()
+	mesh.top_radius = 0.65
+	mesh.bottom_radius = 0.85
+	mesh.height = 1.8
+	marker.mesh = mesh
+	marker.material_override = poi_material
+	marker.position = p + Vector3.UP * 0.9
+	marker.name = "POI_" + str(properties.get("name", properties.get("amenity", properties.get("shop", "unnamed")))).replace(" ", "_")
+	add_child(marker)
 
 func _add_building(rings: Array, properties: Dictionary) -> void:
 	if rings.is_empty() or rings[0].size() < 4:
