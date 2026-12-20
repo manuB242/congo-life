@@ -7,7 +7,7 @@
 albedo_color = Color(0.24, 0.32, 0.25, 1)
 
 [sub_resource type="BoxMesh" id="FloorMesh"]
-size = Vector3(500, 0.2, 500)
+size = Vector3(25000, 0.2, 25000)
 material = SubResource("FloorMaterial")
 
 [sub_resource type="BoxShape3D" id="FloorShape"]
