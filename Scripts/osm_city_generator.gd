@@ -104,8 +104,9 @@ func _add_building(rings: Array, properties: Dictionary) -> void:
 	var size_z := max_z - min_z
 	if size_x < 2.0 or size_z < 2.0 or size_x > 100.0 or size_z > 100.0:
 		return
-	var levels := int(properties.get("building:levels", 1))
-	var height := clampf(float(properties.get("height", levels * 3.0)), 3.0, 36.0)
+	var levels := int(str(properties.get("building:levels", "1")))
+	var raw_height := str(properties.get("height", str(levels * 3.0))).replace("m", "").strip_edges()
+	var height := clampf(raw_height.to_float(), 3.0, 36.0)
 	var body := StaticBody3D.new()
 	body.name = "OSMBuilding_%s" % str(properties.get("osm_id", "unknown"))
 	body.position = Vector3((min_x + max_x) * 0.5, height * 0.5, (min_z + max_z) * 0.5)
