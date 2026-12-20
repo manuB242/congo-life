@@ -1,18 +1,20 @@
-[gd_scene load_steps=5 format=3]
+[gd_scene load_steps=6 format=3]
 
 [ext_resource type="Script" path="res://Scripts/player.gd" id="1_player"]
+[ext_resource type="Script" path="res://Scripts/city_generator.gd" id="2_city"]
 
 [sub_resource type="StandardMaterial3D" id="FloorMaterial"]
 albedo_color = Color(0.24, 0.32, 0.25, 1)
 
 [sub_resource type="BoxMesh" id="FloorMesh"]
-size = Vector3(40, 0.2, 40)
+size = Vector3(120, 0.2, 120)
 material = SubResource("FloorMaterial")
 
 [sub_resource type="BoxShape3D" id="FloorShape"]
 size = Vector3(40, 0.2, 40)
 
 [node name="Main" type="Node3D"]
+script = ExtResource("2_city")
 
 [node name="DirectionalLight3D" type="DirectionalLight3D" parent="."]
 rotation = Vector3(-0.9, -0.55, 0)
