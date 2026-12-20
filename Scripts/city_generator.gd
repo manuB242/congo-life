@@ -18,6 +18,7 @@ func _ready() -> void:
 	_build_vegetation()
 	_build_palm_trees()
 	_build_parked_vehicles()
+	_build_maya_maya_airport()
 
 func _create_materials() -> void:
 	materials["asphalt"] = _material(Color("#30343a"), 0.95)
@@ -188,6 +189,65 @@ func _build_parked_vehicles() -> void:
 	_make_car(Vector3(-4.4, 0, -20), materials["car_white"], "TaxiSedan")
 	_make_car(Vector3(4.4, 0, 18), materials["car_blue"], "ParkedSedan")
 	_make_car(Vector3(-4.4, 0, 34), materials["car_red"], "CompactCar")
+
+
+func _build_maya_maya_airport() -> void:
+	# A distant, separate landmark zone inspired by Maya-Maya International Airport.
+	# Approximate game blockout only; not a surveyed or exact airport reconstruction.
+	var airport := Node3D.new()
+	airport.name = "MayaMayaAirport"
+	airport.position = Vector3(0, 0, 0)
+	add_child(airport)
+
+	# Airport access road connecting the city edge to the terminal area.
+	_box(airport, Vector3(10.0, 0.12, 112.0), Vector3(28.0, 0.02, 102.0), materials["asphalt"], "AirportAccessRoad")
+	for z in range(52, 154, 12):
+		_box(airport, Vector3(0.14, 0.025, 5.0), Vector3(28.0, 0.095, float(z)), materials["white"], "AccessRoadDash")
+
+	# Long runway, shoulders, threshold bars and simplified runway markings.
+	_box(airport, Vector3(34.0, 0.16, 250.0), Vector3(150.0, 0.03, 190.0), materials["asphalt"], "Runway")
+	_box(airport, Vector3(42.0, 0.12, 258.0), Vector3(150.0, -0.04, 190.0), materials["concrete"], "RunwayShoulder")
+	for z in [-35.0, 415.0]:
+		for stripe in range(8):
+			_box(airport, Vector3(1.0, 0.025, 8.0), Vector3(143.0 + float(stripe) * 2.0, 0.13, z - 190.0), materials["white"], "RunwayThreshold")
+	for z in range(90, 291, 20):
+		_box(airport, Vector3(0.35, 0.025, 10.0), Vector3(150.0, 0.13, float(z)), materials["white"], "RunwayCenterMark")
+
+	# Apron and terminal building.
+	_box(airport, Vector3(82.0, 0.14, 58.0), Vector3(92.0, 0.02, 190.0), materials["concrete"], "AircraftApron")
+	_box(airport, Vector3(48.0, 9.0, 20.0), Vector3(58.0, 4.5, 190.0), materials["wall_b"], "AirportTerminal")
+	_box(airport, Vector3(48.5, 0.45, 20.5), Vector3(58.0, 9.15, 190.0), materials["roof"], "TerminalRoof")
+	_box(airport, Vector3(0.18, 3.8, 16.0), Vector3(82.1, 4.4, 190.0), materials["glass"], "TerminalGlassFacade")
+	_box(airport, Vector3(0.35, 0.9, 13.0), Vector3(82.3, 7.0, 190.0), materials["shop_blue"], "TerminalSignBand")
+	# Terminal entrance doors and a low service wing.
+	_box(airport, Vector3(0.22, 3.2, 5.0), Vector3(82.25, 1.8, 183.0), materials["dark"], "TerminalEntrance")
+	_box(airport, Vector3(24.0, 5.0, 15.0), Vector3(54.0, 2.5, 208.0), materials["wall_a"], "TerminalServiceWing")
+
+	# Control tower with a glazed observation room.
+	_box(airport, Vector3(7.0, 20.0, 7.0), Vector3(25.0, 10.0, 164.0), materials["wall_d"], "ControlTowerShaft")
+	_box(airport, Vector3(10.0, 3.0, 10.0), Vector3(25.0, 21.5, 164.0), materials["glass"], "ControlTowerCab")
+	_box(airport, Vector3(11.0, 0.6, 11.0), Vector3(25.0, 23.3, 164.0), materials["roof"], "ControlTowerRoof")
+
+	# Hangar and airport service structures.
+	_box(airport, Vector3(28.0, 9.0, 24.0), Vector3(105.0, 4.5, 245.0), materials["wall_c"], "AircraftHangar")
+	_box(airport, Vector3(28.5, 0.5, 24.5), Vector3(105.0, 9.2, 245.0), materials["roof"], "HangarRoof")
+	_box(airport, Vector3(0.2, 6.5, 13.0), Vector3(119.2, 3.3, 245.0), materials["metal"], "HangarDoor")
+
+	# One static passenger aircraft silhouette for scale; no flight system yet.
+	var aircraft := Node3D.new()
+	aircraft.name = "StaticPassengerAircraft"
+	aircraft.position = Vector3(110.0, 0.0, 190.0)
+	airport.add_child(aircraft)
+	_cylinder(aircraft, 1.15, 22.0, Vector3(0, 3.2, 0), materials["white"], "AircraftFuselage")
+	var wing := _box(aircraft, Vector3(25.0, 0.35, 4.2), Vector3(0, 3.0, 0), materials["car_white"], "AircraftWing")
+	wing.rotation.y = 0.0
+	_box(aircraft, Vector3(8.0, 0.25, 2.0), Vector3(0, 4.0, -9.0), materials["white"], "AircraftTailplane")
+	_box(aircraft, Vector3(0.35, 2.8, 2.4), Vector3(0, 4.3, -9.0), materials["white"], "AircraftFin")
+
+	# Runway edge lights represented as small low-cost emissive-looking markers.
+	for z in range(75, 306, 15):
+		for side in [-1.0, 1.0]:
+			_box(airport, Vector3(0.35, 0.35, 0.35), Vector3(150.0 + side * 18.5, 0.3, float(z)), materials["yellow"], "RunwayEdgeLight")
 
 func _make_car(pos: Vector3, body_material: Material, car_name: String) -> void:
 	var car := Node3D.new()
