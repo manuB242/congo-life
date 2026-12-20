@@ -28,8 +28,11 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install downloader dependency
-        run: python -m pip install --disable-pip-version-check "requests>=2.31,<3"
+      - name: Install OSM processing tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y osmium-tool
+          python -m pip install --disable-pip-version-check "requests>=2.31,<3"
 
       - name: Download Brazzaville OpenStreetMap data
         run: python Tools/fetch_brazzaville_osm.py
