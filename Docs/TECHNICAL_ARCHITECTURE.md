@@ -1,83 +1,61 @@
 # CONGO LIFE — Technical Architecture
 
-## 1. Current status
+## 1. Engine decision
 
-This document records a provisional direction. No Unreal project or playable build has been created yet. Engine version, plugins and asset pipeline must be validated on a suitable development computer before implementation is committed.
+The project is migrating from Unreal Engine 5 as an initial candidate to **Godot 4.x**. The reason is practical: the current development constraints include a low-spec computer, a modest Android phone and a zero-FCFA budget. Godot is free and open source and offers a Compatibility renderer intended for broader graphics-hardware support.
 
-## 2. Proposed engine
+This is a provisional engineering decision, not a guarantee that the existing PC or phone can comfortably run the editor. Actual compatibility must be tested.
 
-**Unreal Engine 5** is the current candidate because it supports third-person gameplay, world-building tools and Android packaging.
+## 2. Current scaffold
 
-Important constraint: Unreal Engine's full editor and normal Android packaging workflow require a supported desktop development environment. The project should not assume that an Android phone can compile or run the editor.
+- `project.godot`: Godot project configuration, Compatibility renderer.
+- `Scenes/Main.tscn`: small test area, floor, light and player.
+- `Scripts/player.gd`: CharacterBody3D movement, gravity and runtime keyboard input actions.
 
-If the available development hardware cannot handle UE5, evaluate a smaller prototype or a lighter engine before investing heavily in content.
+The scaffold is committed but has not yet been opened or tested in Godot Editor. No APK exists.
 
-## 3. High-level modules
+## 3. Planned modules
 
-Potential gameplay modules:
-- Player: input, movement, camera and interaction.
-- World: environment, streaming and world boundaries.
-- Vehicles: vehicle control and interaction.
+- Player: movement, camera, touch controls and interaction.
+- World: compact districts, environment props and scene organization.
+- Vehicles: driving and interaction.
 - Missions: objectives, triggers and mission state.
 - Characters: dialogue and non-player character behaviour.
 - UI: menus, HUD and accessibility.
 - SaveSystem: local progress and settings.
 
-Only the player and a compact world are required for milestone 0.1.
+Only player movement and a compact test area belong to the first prototype.
 
-## 4. World data
+## 4. Rendering and mobile constraints
 
-OpenStreetMap may be useful for road networks and geographic reference, subject to its ODbL attribution and share-alike requirements. It does not provide complete building geometry, interiors, textures or guaranteed ground truth.
+Start with the Compatibility renderer and conservative scene complexity. Use small textures, limited real-time lights, simple collision, low polygon counts and avoid expensive post-processing until profiling justifies it.
 
-Any imported map data must be reviewed for:
-- Attribution and license compliance.
-- Coordinate system and scale.
-- Data completeness and accuracy.
-- Suitability for a fictionalized game environment.
+The actual target phone must be tested. The current phone has limited memory, so editor use and complex 3D workloads are not assumed to be feasible on-device.
 
-Do not assume that an automated map conversion produces a faithful or optimized city.
+## 5. Android workflow
 
-## 5. Android performance strategy
+ChatGPT Android plus GitHub MCP can prepare and commit text-based project files. This does not run the Godot editor or export an Android package.
 
-The first technical test should measure:
-- Frame rate and frame-time stability.
-- Memory use.
-- Package size.
-- Loading time.
-- Thermal behaviour during sustained play.
-- Input responsiveness.
+A computer or remote workstation with Godot 4, Android export templates and the Android SDK is required for normal APK export. Any cloud workstation must be checked for price and GPU availability before use.
 
-Use a small map, limited material complexity, conservative texture sizes and simple lighting while validating the target device.
+## 6. World data and licensing
 
-## 6. Source control
+OpenStreetMap may help with road-network references, subject to ODbL attribution and share-alike obligations. It does not provide complete building geometry, interiors, textures or guaranteed ground truth. Imported data must be reviewed and the project must keep appropriate attribution.
 
-GitHub is the project's source-control home.
+## 7. Source control
 
-Recommended practices:
-- Commit documentation and source code.
-- Use Git LFS for suitable large binary assets if needed and available.
-- Do not commit generated build folders, caches, intermediate files or secrets.
-- Add third-party asset license and attribution records.
-- Keep large raw assets outside ordinary Git history where practical.
+- Commit source, scenes and documentation.
+- Do not commit generated cache folders such as `.godot/`, exported builds or secrets.
+- Use Git LFS for large binary assets if needed and available.
+- Keep a record of every external asset's source, license and attribution.
 
-## 7. Development environment
+## 8. Validation checklist
 
-The Android phone can manage issues, documentation and small text changes through GitHub.
-
-A supported Windows workstation is expected for:
-- Installing and running Unreal Editor.
-- Creating and editing the Unreal project.
-- Importing and optimizing 3D assets.
-- Packaging and profiling Android builds.
-
-Remote/cloud development is a possible future option, but availability, cost, GPU access and Android SDK configuration must be checked rather than assumed.
-
-## 8. Technical risks
-
-| Risk | Mitigation |
-|---|---|
-| Development hardware too weak | Validate a tiny scene first; consider alternatives if necessary. |
-| Android device performance | Profile early on the actual target device. |
-| Inaccurate city reconstruction | Combine map references with verified visual research and manual work. |
-| Asset licensing | Track source, license and attribution for every external asset. |
-| Scope growth | Keep milestone 0.1 deliberately small. |
+Before calling the prototype playable:
+- Open the project in the intended Godot 4 version.
+- Resolve parser and resource errors.
+- Verify character movement and camera.
+- Verify collision and gravity.
+- Test Android input and touch controls.
+- Export and test on the actual target device.
+- Measure frame rate, memory, package size, loading and thermal behaviour.
