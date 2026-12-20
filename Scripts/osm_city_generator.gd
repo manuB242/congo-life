@@ -43,8 +43,8 @@ func _load_map() -> void:
 		var properties: Dictionary = feature.get("properties", {})
 		var geometry: Dictionary = feature.get("geometry", {})
 		var kind := str(geometry.get("type", ""))
-		if properties.has("highway") and kind == "LineString":
-			_add_road(geometry.get("coordinates", []), str(properties.get("highway", "residential")))
+		if (properties.has("highway") or properties.has("aeroway")) and kind == "LineString":
+			_add_road(geometry.get("coordinates", []), str(properties.get("highway", properties.get("aeroway", "residential"))))
 		elif properties.has("building") and kind == "Polygon" and building_count < max_buildings:
 			_add_building(geometry.get("coordinates", []), properties)
 			building_count += 1
@@ -61,6 +61,8 @@ func _add_road(coords: Array, highway_type: String) -> void:
 		"tertiary": width = 5.0
 		"residential", "unclassified": width = 3.6
 		"service": width = 2.5
+		"runway": width = 36.0
+		"taxiway": width = 16.0
 	width *= road_width_scale
 	for i in range(coords.size() - 1):
 		var a: Array = coords[i]
