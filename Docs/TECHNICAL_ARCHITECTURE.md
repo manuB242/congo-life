@@ -9,10 +9,11 @@ This is a provisional engineering decision, not a guarantee that the existing PC
 ## 2. Current scaffold
 
 - `project.godot`: Godot project configuration, Compatibility renderer.
-- `Scenes/Main.tscn`: small test area, floor, light and player.
+- `Scenes/Main.tscn`: main scene, floor, directional light and player.
+- `Scripts/city_generator.gd`: runtime-generated first street blockout with road markings, sidewalks, low-rise buildings, shopfronts, streetlights, bins, trees, a bus shelter and simple parked cars.
 - `Scripts/player.gd`: CharacterBody3D movement, gravity and runtime keyboard input actions.
 
-The scaffold is committed but has not yet been opened or tested in Godot Editor. No APK exists.
+The procedural district is a first geometric blockout using primitive meshes and simple materials. It is not photorealistic and is not yet comparable to Call of Duty. The scaffold is committed but has not yet been opened or tested in Godot Editor. No APK exists.
 
 ## 3. Planned modules
 
