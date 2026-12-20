@@ -10,7 +10,8 @@ This is a provisional engineering decision, not a guarantee that the existing PC
 
 - `project.godot`: Godot project configuration, Compatibility renderer.
 - `Scenes/Main.tscn`: main scene, floor, directional light and player.
-- `Scripts/city_generator.gd`: runtime-generated first street blockout with road markings, sidewalks, low-rise buildings, shopfronts, streetlights, bins, trees, a bus shelter, simple parked cars, and a separate Maya-Maya airport landmark blockout with runway, terminal, apron, control tower, hangar and static aircraft silhouette.
+- `Scripts/city_generator.gd`: selects the real-data city generator when the Brazzaville GeoJSON is present; retains the handcrafted street blockout as a fallback.
+- `Scripts/osm_city_generator.gd`: creates a first 3D Brazzaville district from real OSM roads, building footprints, land-use areas, waterways, POIs and airport features. It crops the city around the central origin, gives buildings simple volumes, roof caps and collision, and includes Maya-Maya aeroway geometry. Import limits are conservative for mobile hardware.
 - `Scripts/player.gd`: CharacterBody3D movement, gravity and runtime keyboard input actions.
 
 The procedural district and Maya-Maya airport are geometric blockouts using primitive meshes and simple materials. The airport is an approximate game-inspired landmark, not an exact reconstruction or surveyed layout. Neither area is photorealistic or comparable to Call of Duty. The scaffold is committed but has not yet been opened or tested in Godot Editor. No APK exists.
