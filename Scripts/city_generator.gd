@@ -13,11 +13,14 @@ func _ready() -> void:
 	# Prefer real OpenStreetMap geometry whenever the data extract is present.
 	# Keep the handcrafted blockout as a fallback for first launch.
 	if FileAccess.file_exists("res://Assets/MapData/brazzaville_osm.geojson"):
-		var osm_city := Node3D.new()
-		osm_city.name = "BrazzavilleOSM"
-		osm_city.set_script(load("res://Scripts/osm_city_generator.gd"))
-		add_child(osm_city)
-		return
+		var osm_script: Script = load("res://Scripts/osm_city_generator.gd") as Script
+		if osm_script != null:
+			var osm_city := Node3D.new()
+			osm_city.name = "BrazzavilleOSM"
+			osm_city.set_script(osm_script)
+			add_child(osm_city)
+			return
+		push_warning("OSM importer script could not be loaded. Starting fallback blockout.")
 	_create_materials()
 	_build_street()
 	_build_crosswalks()
