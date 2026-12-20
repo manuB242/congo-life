@@ -126,12 +126,12 @@ func _feature_distance_m(coords: Variant, kind: String) -> float:
 				point = coords
 		"LineString":
 			if coords is Array and not coords.is_empty():
-				point = coords[coords.size() / 2]
+				point = coords[int(coords.size() / 2)]
 		"Polygon":
 			if coords is Array and not coords.is_empty() and coords[0] is Array:
 				var ring: Array = coords[0]
 				if not ring.is_empty():
-					point = ring[ring.size() / 2]
+					point = ring[int(ring.size() / 2)]
 		"MultiPolygon":
 			if coords is Array and not coords.is_empty() and coords[0] is Array and not coords[0].is_empty():
 				var ring: Array = coords[0][0]
