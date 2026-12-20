@@ -31,6 +31,8 @@ QUERY = f"""
   way[natural]({SOUTH},{WEST},{NORTH},{EAST});
   way[leisure]({SOUTH},{WEST},{NORTH},{EAST});
   way[waterway]({SOUTH},{WEST},{NORTH},{EAST});
+  way[aeroway]({SOUTH},{WEST},{NORTH},{EAST});
+  way[railway]({SOUTH},{WEST},{NORTH},{EAST});
   relation[boundary=administrative][name~"Brazzaville",i]({SOUTH},{WEST},{NORTH},{EAST});
   node[place]({SOUTH},{WEST},{NORTH},{EAST});
   node[amenity]({SOUTH},{WEST},{NORTH},{EAST});
@@ -57,7 +59,7 @@ def main() -> int:
         elif element["type"] == "way" and "geometry" in element:
             coords = [[p["lon"], p["lat"]] for p in element["geometry"]]
             is_area = len(coords) >= 4 and coords[0] == coords[-1] and any(
-                key in tags for key in ("building", "landuse", "natural", "leisure")
+                key in tags for key in ("building", "landuse", "natural", "leisure", "aeroway", "waterway")
             )
             geometry = ({"type": "Polygon", "coordinates": [coords]} if is_area
                         else {"type": "LineString", "coordinates": coords})
