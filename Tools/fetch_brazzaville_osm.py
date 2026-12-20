@@ -24,7 +24,7 @@ MAX_POIS = 3000
 
 CITY_QUERY = """
 [out:json][timeout:180];
-area["name"="Brazzaville"]["boundary"="administrative"]->.city;
+area["name"="Brazzaville"]["boundary"="administrative"]["admin_level"~"5|6|7"]->.city;
 (
   way[highway](area.city);
   way[building](area.city);
@@ -112,10 +112,8 @@ def main() -> int:
         payload = response.json()
         elements = payload.get("elements", [])
         if not elements:
-            print("Brazzaville administrative area query returned no elements; using broad bbox fallback.", file=sys.stderr)
-            response = requests.post(OVERPASS_URL, data={"data": BBOX_QUERY}, headers=headers, timeout=240)
-            response.raise_for_status()
-            elements = response.json().get("elements", [])
+            print("No Brazzaville urban administrative area (admin_level 5-7) was returned. Refusing to use the broad bbox because it can include Kinshasa.", file=sys.stderr)
+            return 1
     except Exception as exc:
         print(f"OSM download failed: {exc}", file=sys.stderr)
         return 1
