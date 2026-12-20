@@ -10,6 +10,14 @@ const BUILDING_Z_POSITIONS := [-36.0, -12.0, 12.0, 36.0]
 var materials: Dictionary = {}
 
 func _ready() -> void:
+	# Prefer real OpenStreetMap geometry whenever the data extract is present.
+	# Keep the handcrafted blockout as a fallback for first launch.
+	if FileAccess.file_exists("res://Assets/MapData/brazzaville_osm.geojson"):
+		var osm_city := Node3D.new()
+		osm_city.name = "BrazzavilleOSM"
+		osm_city.set_script(load("res://Scripts/osm_city_generator.gd"))
+		add_child(osm_city)
+		return
 	_create_materials()
 	_build_street()
 	_build_crosswalks()
