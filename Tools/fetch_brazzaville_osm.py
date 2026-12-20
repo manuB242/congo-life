@@ -9,13 +9,24 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
+import time
 from pathlib import Path
 
 import requests
 
 SOUTH, WEST, NORTH, EAST = -4.40, 15.10, -4.10, 15.40
-OVERPASS_URL = "https://overpass-api.de/api/interpreter"
+DEFAULT_OVERPASS_ENDPOINTS = [
+    "https://overpass-api.de/api/interpreter",
+    "https://overpass.kumi.systems/api/interpreter",
+    "https://overpass.private.coffee/api/interpreter",
+    "https://overpass.nchc.org.tw/api/interpreter",
+]
+OVERPASS_ENDPOINTS = [
+    url.strip() for url in os.getenv("OVERPASS_ENDPOINTS", ",".join(DEFAULT_OVERPASS_ENDPOINTS)).split(",")
+    if url.strip()
+]
 OUTPUT = Path(__file__).resolve().parents[1] / "Assets" / "MapData" / "brazzaville_osm.geojson"
 MAX_BUILDINGS = 12000
 MAX_AREAS = 2500
@@ -106,16 +117,46 @@ def stable_key(feature: dict) -> str:
 def main() -> int:
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
     headers = {"User-Agent": "CONGO-LIFE-map-research/0.2 (OpenStreetMap data; educational game prototype)"}
-    try:
-        response = requests.post(OVERPASS_URL, data={"data": CITY_QUERY}, headers=headers, timeout=240)
-        response.raise_for_status()
-        payload = response.json()
-        elements = payload.get("elements", [])
-        if not elements:
-            print("No Brazzaville urban administrative area (admin_level 5-7) was returned. Refusing to use the broad bbox because it can include Kinshasa.", file=sys.stderr)
-            return 1
-    except Exception as exc:
-        print(f"OSM download failed: {exc}", file=sys.stderr)
+    payload = None
+    last_error = None
+    transient_statuses = {429, 500, 502, 503, 504}
+
+    for endpoint in OVERPASS_ENDPOINTS:
+        # Retry once on the same instance, then fail over to the next one.
+        for attempt, delay in enumerate((0, 8), start=1):
+            if delay:
+                print(f"Retrying {endpoint} in {delay}s (attempt {attempt}/2)...", flush=True)
+                time.sleep(delay)
+            print(f"Requesting Brazzaville OSM data from {endpoint} (attempt {attempt}/2)...", flush=True)
+            try:
+                response = requests.post(
+                    endpoint, data={"data": CITY_QUERY}, headers=headers, timeout=(20, 240)
+                )
+                if response.status_code in transient_statuses:
+                    raise requests.HTTPError(
+                        f"HTTP {response.status_code} from {endpoint}: {response.text[:300]}",
+                        response=response,
+                    )
+                response.raise_for_status()
+                payload = response.json()
+                break
+            except (requests.Timeout, requests.ConnectionError, requests.HTTPError, ValueError) as exc:
+                last_error = exc
+                print(f"Overpass instance unavailable: {exc}", file=sys.stderr, flush=True)
+                # A non-transient HTTP error usually means the query itself is invalid.
+                if isinstance(exc, requests.HTTPError) and exc.response is not None:
+                    if exc.response.status_code not in transient_statuses:
+                        return 1
+        if payload is not None:
+            break
+
+    if payload is None:
+        print(f"All Overpass instances failed. Last error: {last_error}", file=sys.stderr)
+        return 1
+
+    elements = payload.get("elements", [])
+    if not elements:
+        print("No Brazzaville urban administrative area (admin_level 5-7) was returned. Refusing to use the broad bbox because it can include Kinshasa.", file=sys.stderr)
         return 1
 
     buildings: list[dict] = []
