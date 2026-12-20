@@ -7,6 +7,8 @@ extends Node3D
 @export var origin_lat := -4.263
 @export var origin_lon := 15.243
 @export var road_width_scale := 1.0
+@export var city_radius_m := 2800.0
+@export var airport_radius_m := 7000.0
 # Conservative defaults for low-memory Android devices. Increase only after profiling.
 @export var max_buildings := 800
 @export var max_areas := 300
@@ -19,6 +21,7 @@ var rail_material := StandardMaterial3D.new()
 var area_materials: Dictionary = {}
 var building_materials: Array[StandardMaterial3D] = []
 var poi_material := StandardMaterial3D.new()
+var roof_material := StandardMaterial3D.new()
 
 func _ready() -> void:
 	road_material.albedo_color = Color("#45484b")
@@ -28,6 +31,8 @@ func _ready() -> void:
 	rail_material.albedo_color = Color("#77716b")
 	rail_material.roughness = 0.9
 	poi_material.albedo_color = Color("#e5a63b")
+	roof_material.albedo_color = Color("#55585b")
+	roof_material.roughness = 0.95
 	for hex in ["#c9b69a", "#d2d0c4", "#b7a18a", "#b8c0b2", "#c6b7a5"]:
 		var mat := StandardMaterial3D.new()
 		mat.albedo_color = Color(hex)
@@ -77,6 +82,10 @@ func _load_map() -> void:
 		var geometry: Dictionary = feature.get("geometry", {})
 		var kind := str(geometry.get("type", ""))
 		var coords = geometry.get("coordinates", [])
+		var feature_distance := _feature_distance_m(coords, kind)
+		var feature_radius := airport_radius_m if properties.has("aeroway") else city_radius_m
+		if feature_distance > feature_radius:
+			continue
 		if (properties.has("building") or properties.has("building:part")) and building_count < max_buildings:
 			if kind == "Polygon":
 				_add_building(coords, properties)
@@ -104,6 +113,30 @@ func _load_map() -> void:
 			_add_poi(coords, properties)
 			poi_count += 1
 	print("CONGO LIFE OSM import: ", building_count, " buildings, ", area_count, " areas, ", road_count, " line features, ", poi_count, " POIs.")
+
+func _feature_distance_m(coords: Variant, kind: String) -> float:
+	var point: Array = []
+	match kind:
+		"Point":
+			if coords is Array:
+				point = coords
+		"LineString":
+			if coords is Array and not coords.is_empty():
+				point = coords[coords.size() / 2]
+		"Polygon":
+			if coords is Array and not coords.is_empty() and coords[0] is Array:
+				var ring: Array = coords[0]
+				if not ring.is_empty():
+					point = ring[ring.size() / 2]
+		"MultiPolygon":
+			if coords is Array and not coords.is_empty() and coords[0] is Array and not coords[0].is_empty():
+				var ring: Array = coords[0][0]
+				if not ring.is_empty():
+					point = ring[ring.size() / 2]
+	if point.size() < 2:
+		return INF
+	var local := _to_local(float(point[1]), float(point[0]))
+	return Vector2(local.x, local.z).length()
 
 func _is_area_feature(properties: Dictionary) -> bool:
 	return properties.has("landuse") or properties.has("natural") or properties.has("leisure") or properties.has("water") or properties.get("aeroway", "") == "apron"
@@ -262,6 +295,14 @@ func _add_building(rings: Array, properties: Dictionary) -> void:
 	mesh_instance.mesh = mesh
 	mesh_instance.material_override = building_materials[int(properties.get("osm_id", 0)) % building_materials.size()]
 	body.add_child(mesh_instance)
+	# A simple contrasting roof gives low-rise Brazzaville blocks a clearer silhouette.
+	var roof_instance := MeshInstance3D.new()
+	var roof_mesh := BoxMesh.new()
+	roof_mesh.size = Vector3(size_x + 0.18, 0.18, size_z + 0.18)
+	roof_instance.mesh = roof_mesh
+	roof_instance.material_override = roof_material
+	roof_instance.position = Vector3(0.0, height * 0.5 + 0.09, 0.0)
+	body.add_child(roof_instance)
 	var collision := CollisionShape3D.new()
 	var shape := BoxShape3D.new()
 	shape.size = mesh.size
