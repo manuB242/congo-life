@@ -47,6 +47,7 @@ func _make_material(hex: String) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = Color(hex)
 	mat.roughness = 1.0
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat
 
 func _to_local(lat: float, lon: float) -> Vector3:
