@@ -101,7 +101,7 @@ func _build_buildings() -> void:
 	for side in [-1.0, 1.0]:
 		for i in range(BUILDING_Z_POSITIONS.size()):
 			var z := BUILDING_Z_POSITIONS[i]
-			var height := 6.0 + float((i * 3 + int(side)) % 3) * 1.4
+			var height := 6.0 + float((i + (1 if side > 0 else 0)) % 3) * 1.4
 			var depth := 11.0
 			var width := 16.0
 			var x := side * 16.2
