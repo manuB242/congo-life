@@ -207,7 +207,7 @@ func _build_maya_maya_airport() -> void:
 	# Long runway, shoulders, threshold bars and simplified runway markings.
 	_box(airport, Vector3(34.0, 0.16, 250.0), Vector3(150.0, 0.03, 190.0), materials["asphalt"], "Runway")
 	_box(airport, Vector3(42.0, 0.12, 258.0), Vector3(150.0, -0.04, 190.0), materials["concrete"], "RunwayShoulder")
-	for z in [-35.0, 415.0]:
+	for z in [65.0, 315.0]:
 		for stripe in range(8):
 			_box(airport, Vector3(1.0, 0.025, 8.0), Vector3(143.0 + float(stripe) * 2.0, 0.13, z - 190.0), materials["white"], "RunwayThreshold")
 	for z in range(90, 291, 20):
@@ -238,7 +238,8 @@ func _build_maya_maya_airport() -> void:
 	aircraft.name = "StaticPassengerAircraft"
 	aircraft.position = Vector3(110.0, 0.0, 190.0)
 	airport.add_child(aircraft)
-	_cylinder(aircraft, 1.15, 22.0, Vector3(0, 3.2, 0), materials["white"], "AircraftFuselage")
+	var fuselage := _cylinder(aircraft, 1.15, 22.0, Vector3(0, 3.2, 0), materials["white"], "AircraftFuselage")
+	fuselage.rotation.x = PI / 2.0
 	var wing := _box(aircraft, Vector3(25.0, 0.35, 4.2), Vector3(0, 3.0, 0), materials["car_white"], "AircraftWing")
 	wing.rotation.y = 0.0
 	_box(aircraft, Vector3(8.0, 0.25, 2.0), Vector3(0, 4.0, -9.0), materials["white"], "AircraftTailplane")
