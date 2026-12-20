@@ -1,28 +1,51 @@
 #!/usr/bin/env python3
-"""Download a small OpenStreetMap extract for CONGO LIFE.
+"""Download a compact administrative-area extract for the CONGO LIFE prototype.
 
-Usage:
-  python fetch_brazzaville_osm.py
-
-The output is GeoJSON and remains a source-data file; it is not a finished 3D city.
-It uses the public Overpass API and requires Python 3 + requests.
+The preferred query uses the OpenStreetMap administrative area named Brazzaville,
+which avoids including Kinshasa across the Congo River. A broad bbox fallback is
+kept only for cases where Overpass has no Brazzaville area available.
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import sys
-import time
 from pathlib import Path
 
 import requests
 
-# Broad city bounding box; refine the final game boundary from OSM administrative
-# relations rather than treating this rectangle as the municipal boundary.
 SOUTH, WEST, NORTH, EAST = -4.40, 15.10, -4.10, 15.40
 OVERPASS_URL = "https://overpass-api.de/api/interpreter"
 OUTPUT = Path(__file__).resolve().parents[1] / "Assets" / "MapData" / "brazzaville_osm.geojson"
+MAX_BUILDINGS = 12000
+MAX_AREAS = 2500
+MAX_ROADS = 12000
+MAX_POIS = 3000
 
-QUERY = f"""
+CITY_QUERY = """
+[out:json][timeout:180];
+area["name"="Brazzaville"]["boundary"="administrative"]->.city;
+(
+  way[highway](area.city);
+  way[building](area.city);
+  way[landuse](area.city);
+  way[natural](area.city);
+  way[leisure](area.city);
+  way[waterway](area.city);
+  way[water](area.city);
+  way[aeroway](area.city);
+  way[railway](area.city);
+  node[place](area.city);
+  node[amenity](area.city);
+  node[shop](area.city);
+  node[tourism](area.city);
+  node[healthcare](area.city);
+  node[historic](area.city);
+);
+out geom;
+"""
+
+BBOX_QUERY = f"""
 [out:json][timeout:180];
 (
   way[highway]({SOUTH},{WEST},{NORTH},{EAST});
@@ -34,7 +57,6 @@ QUERY = f"""
   way[water]({SOUTH},{WEST},{NORTH},{EAST});
   way[aeroway]({SOUTH},{WEST},{NORTH},{EAST});
   way[railway]({SOUTH},{WEST},{NORTH},{EAST});
-  relation[boundary=administrative][name~"Brazzaville",i]({SOUTH},{WEST},{NORTH},{EAST});
   node[place]({SOUTH},{WEST},{NORTH},{EAST});
   node[amenity]({SOUTH},{WEST},{NORTH},{EAST});
   node[shop]({SOUTH},{WEST},{NORTH},{EAST});
@@ -45,51 +67,102 @@ QUERY = f"""
 out geom;
 """
 
+def feature_from_element(element: dict) -> dict | None:
+    tags = element.get("tags", {})
+    kind = element.get("type")
+    if kind == "node" and "lon" in element and "lat" in element:
+        geometry = {"type": "Point", "coordinates": [element["lon"], element["lat"]]}
+    elif kind == "way" and "geometry" in element:
+        coords = [[p["lon"], p["lat"]] for p in element["geometry"]]
+        is_area = len(coords) >= 4 and coords[0] == coords[-1] and any(
+            key in tags for key in ("building", "landuse", "natural", "leisure", "aeroway", "waterway", "water")
+        )
+        geometry = ({"type": "Polygon", "coordinates": [coords]} if is_area
+                    else {"type": "LineString", "coordinates": coords})
+    else:
+        return None
+
+    # Keep only tags consumed by the game importer or useful for later detail.
+    useful = {
+        "building", "building:levels", "height", "name", "highway", "surface",
+        "oneway", "lanes", "maxspeed", "landuse", "natural", "leisure",
+        "water", "waterway", "aeroway", "railway", "amenity", "shop",
+        "tourism", "place", "healthcare", "historic", "osm_type", "osm_id",
+        "addr:street", "addr:housenumber",
+    }
+    props = {k: v for k, v in tags.items() if k in useful}
+    props["osm_type"] = kind
+    props["osm_id"] = element["id"]
+    return {
+        "type": "Feature",
+        "id": f"{kind}/{element['id']}",
+        "properties": props,
+        "geometry": geometry,
+    }
+
+def stable_key(feature: dict) -> str:
+    return hashlib.sha256(str(feature["id"]).encode("utf-8")).hexdigest()
+
 def main() -> int:
     OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    headers = {"User-Agent": "CONGO-LIFE-map-research/0.1 (OpenStreetMap data; educational game prototype)"}
+    headers = {"User-Agent": "CONGO-LIFE-map-research/0.2 (OpenStreetMap data; educational game prototype)"}
     try:
-        response = requests.post(OVERPASS_URL, data={"data": QUERY}, headers=headers, timeout=240)
+        response = requests.post(OVERPASS_URL, data={"data": CITY_QUERY}, headers=headers, timeout=240)
         response.raise_for_status()
         payload = response.json()
+        elements = payload.get("elements", [])
+        if not elements:
+            print("Brazzaville administrative area query returned no elements; using broad bbox fallback.", file=sys.stderr)
+            response = requests.post(OVERPASS_URL, data={"data": BBOX_QUERY}, headers=headers, timeout=240)
+            response.raise_for_status()
+            elements = response.json().get("elements", [])
     except Exception as exc:
         print(f"OSM download failed: {exc}", file=sys.stderr)
         return 1
 
-    features = []
-    for element in payload.get("elements", []):
-        tags = element.get("tags", {})
-        if element["type"] == "node":
-            geometry = {"type": "Point", "coordinates": [element["lon"], element["lat"]]}
-        elif element["type"] == "way" and "geometry" in element:
-            coords = [[p["lon"], p["lat"]] for p in element["geometry"]]
-            is_area = len(coords) >= 4 and coords[0] == coords[-1] and any(
-                key in tags for key in ("building", "landuse", "natural", "leisure", "aeroway", "waterway", "water")
-            )
-            geometry = ({"type": "Polygon", "coordinates": [coords]} if is_area
-                        else {"type": "LineString", "coordinates": coords})
-        else:
-            # Relation geometry can be large/complex; preserve its tags in a
-            # separate properties-only record for later boundary processing.
-            continue
-        features.append({
-            "type": "Feature",
-            "id": f"{element['type']}/{element['id']}",
-            "properties": {"osm_type": element["type"], "osm_id": element["id"], **tags},
-            "geometry": geometry,
-        })
+    buildings: list[dict] = []
+    areas: list[dict] = []
+    roads: list[dict] = []
+    pois: list[dict] = []
 
+    for element in elements:
+        feature = feature_from_element(element)
+        if feature is None:
+            continue
+        props = feature["properties"]
+        geom = feature["geometry"]
+        if "building" in props and geom["type"] == "Polygon":
+            buildings.append(feature)
+        elif geom["type"] == "Polygon" and any(k in props for k in ("landuse", "natural", "leisure", "water", "aeroway")):
+            areas.append(feature)
+        elif geom["type"] == "LineString" and any(k in props for k in ("highway", "aeroway", "waterway", "railway")):
+            roads.append(feature)
+        elif geom["type"] == "Point" and any(k in props for k in ("amenity", "shop", "tourism", "place", "healthcare", "historic")):
+            pois.append(feature)
+
+    # Deterministic sampling keeps building coverage distributed rather than
+    # taking only the first 12,000 ways returned by Overpass.
+    buildings = sorted(buildings, key=stable_key)[:MAX_BUILDINGS]
+    areas = sorted(areas, key=stable_key)[:MAX_AREAS]
+    roads = sorted(roads, key=stable_key)[:MAX_ROADS]
+    pois = sorted(pois, key=stable_key)[:MAX_POIS]
+
+    features = buildings + areas + roads + pois
     collection = {
         "type": "FeatureCollection",
-        "name": "Brazzaville OpenStreetMap extract",
+        "name": "Brazzaville OpenStreetMap prototype extract",
         "source": "© OpenStreetMap contributors",
         "license": "Open Database License (ODbL)",
         "features": features,
     }
-    OUTPUT.write_text(json.dumps(collection, ensure_ascii=False), encoding="utf-8")
-    print(f"Saved {len(features)} OSM features to {OUTPUT}")
-    print("Review the extract and OSM attribution before using it in a release.")
-    time.sleep(0.2)
+    OUTPUT.write_text(json.dumps(collection, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"Saved {len(features)} compact OSM features to {OUTPUT}")
+    print(f"Buildings: {len(buildings)} / max {MAX_BUILDINGS}")
+    print(f"Areas: {len(areas)} / max {MAX_AREAS}")
+    print(f"Roads and linear features: {len(roads)} / max {MAX_ROADS}")
+    print(f"POIs: {len(pois)} / max {MAX_POIS}")
+    print(f"File size: {OUTPUT.stat().st_size / 1024 / 1024:.2f} MiB")
+    print("Source: © OpenStreetMap contributors. ODbL attribution is required.")
     return 0
 
 if __name__ == "__main__":
