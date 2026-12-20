@@ -167,7 +167,7 @@ func _find_first_coordinate(value: Variant) -> Vector2:
 	return Vector2(-999.0, -999.0)
 
 func _is_area_feature(properties: Dictionary) -> bool:
-	return properties.has("landuse") or properties.has("natural") or properties.has("leisure") or properties.has("water") or properties.get("aeroway", "") == "apron"
+	return properties.has("landuse") or properties.has("natural") or properties.has("leisure") or properties.has("water") or properties.get("aeroway", "") in ["apron", "runway", "taxiway", "terminal", "hangar"]
 
 func _is_poi(properties: Dictionary) -> bool:
 	return properties.has("amenity") or properties.has("shop") or properties.has("tourism") or properties.has("place") or properties.has("healthcare") or properties.has("historic") or properties.get("aeroway", "") in ["aerodrome", "terminal"]
@@ -179,7 +179,7 @@ func _area_material(properties: Dictionary) -> StandardMaterial3D:
 		return area_materials["park"]
 	if properties.get("landuse", "") == "forest" or properties.get("natural", "") in ["wood", "scrub"]:
 		return area_materials["forest"]
-	if properties.get("aeroway", "") == "apron":
+	if properties.get("aeroway", "") in ["apron", "runway", "taxiway", "terminal", "hangar"]:
 		return area_materials["airport"]
 	if properties.get("landuse", "") in ["residential", "allotments"]:
 		return area_materials["residential"]
