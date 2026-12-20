@@ -1,162 +1,82 @@
 #!/usr/bin/env python3
-"""Download a compact administrative-area extract for the CONGO LIFE prototype.
+"""Build a compact Brazzaville GeoJSON extract from Geofabrik's free Congo PBF.
 
-The query uses the OpenStreetMap administrative area named Brazzaville, which
-avoids including Kinshasa across the Congo River. Multiple public Overpass
-instances are tried in sequence to handle temporary server outages.
+The country extract contains the Republic of the Congo only (not Kinshasa).
+We then clip it to the Brazzaville working bbox with osmium-tool.
 """
 from __future__ import annotations
 
 import hashlib
 import json
-import os
+import subprocess
 import sys
-import time
 from pathlib import Path
 
 import requests
 
 SOUTH, WEST, NORTH, EAST = -4.40, 15.10, -4.10, 15.40
-DEFAULT_OVERPASS_ENDPOINTS = [
-    "https://overpass-api.de/api/interpreter",
-    "https://overpass.kumi.systems/api/interpreter",
-    "https://overpass.private.coffee/api/interpreter",
-    "https://overpass.nchc.org.tw/api/interpreter",
-]
-OVERPASS_ENDPOINTS = [
-    url.strip() for url in os.getenv("OVERPASS_ENDPOINTS", ",".join(DEFAULT_OVERPASS_ENDPOINTS)).split(",")
-    if url.strip()
-]
-OUTPUT = Path(__file__).resolve().parents[1] / "Assets" / "MapData" / "brazzaville_osm.geojson"
+PBF_URL = "https://download.geofabrik.de/africa/congo-brazzaville-latest.osm.pbf"
+ROOT = Path(__file__).resolve().parents[1]
+OUTPUT = ROOT / "Assets" / "MapData" / "brazzaville_osm.geojson"
+PBF_FILE = ROOT / "congo-brazzaville.osm.pbf"
+CLIPPED_PBF = ROOT / "brazzaville-clipped.osm.pbf"
+RAW_GEOJSON = ROOT / "brazzaville-raw.geojson"
 MAX_BUILDINGS = 12000
 MAX_AREAS = 2500
 MAX_ROADS = 12000
 MAX_POIS = 3000
 
-CITY_QUERY = """
-[out:json][timeout:180];
-area["name"="Brazzaville"]["boundary"="administrative"]["admin_level"~"5|6|7"]->.city;
-(
-  way[highway](area.city);
-  way[building](area.city);
-  way[landuse](area.city);
-  way[natural](area.city);
-  way[leisure](area.city);
-  way[waterway](area.city);
-  way[water](area.city);
-  way[aeroway](area.city);
-  way[railway](area.city);
-  node[place](area.city);
-  node[amenity](area.city);
-  node[shop](area.city);
-  node[tourism](area.city);
-  node[healthcare](area.city);
-  node[historic](area.city);
-);
-out geom;
-"""
+USEFUL_TAGS = {
+    "building", "building:levels", "height", "name", "highway", "surface",
+    "oneway", "lanes", "maxspeed", "landuse", "natural", "leisure",
+    "water", "waterway", "aeroway", "railway", "amenity", "shop",
+    "tourism", "place", "healthcare", "historic", "addr:street",
+    "addr:housenumber",
+}
 
-BBOX_QUERY = f"""
-[out:json][timeout:180];
-(
-  way[highway]({SOUTH},{WEST},{NORTH},{EAST});
-  way[building]({SOUTH},{WEST},{NORTH},{EAST});
-  way[landuse]({SOUTH},{WEST},{NORTH},{EAST});
-  way[natural]({SOUTH},{WEST},{NORTH},{EAST});
-  way[leisure]({SOUTH},{WEST},{NORTH},{EAST});
-  way[waterway]({SOUTH},{WEST},{NORTH},{EAST});
-  way[water]({SOUTH},{WEST},{NORTH},{EAST});
-  way[aeroway]({SOUTH},{WEST},{NORTH},{EAST});
-  way[railway]({SOUTH},{WEST},{NORTH},{EAST});
-  node[place]({SOUTH},{WEST},{NORTH},{EAST});
-  node[amenity]({SOUTH},{WEST},{NORTH},{EAST});
-  node[shop]({SOUTH},{WEST},{NORTH},{EAST});
-  node[tourism]({SOUTH},{WEST},{NORTH},{EAST});
-  node[healthcare]({SOUTH},{WEST},{NORTH},{EAST});
-  node[historic]({SOUTH},{WEST},{NORTH},{EAST});
-);
-out geom;
-"""
 
-def feature_from_element(element: dict) -> dict | None:
-    tags = element.get("tags", {})
-    kind = element.get("type")
-    if kind == "node" and "lon" in element and "lat" in element:
-        geometry = {"type": "Point", "coordinates": [element["lon"], element["lat"]]}
-    elif kind == "way" and "geometry" in element:
-        coords = [[p["lon"], p["lat"]] for p in element["geometry"]]
-        is_area = len(coords) >= 4 and coords[0] == coords[-1] and any(
-            key in tags for key in ("building", "landuse", "natural", "leisure", "aeroway", "waterway", "water")
-        )
-        geometry = ({"type": "Polygon", "coordinates": [coords]} if is_area
-                    else {"type": "LineString", "coordinates": coords})
-    else:
-        return None
+def run_osmium(*args: str) -> None:
+    print("+ osmium " + " ".join(args), flush=True)
+    subprocess.run(["osmium", *args], check=True)
 
-    # Keep only tags consumed by the game importer or useful for later detail.
-    useful = {
-        "building", "building:levels", "height", "name", "highway", "surface",
-        "oneway", "lanes", "maxspeed", "landuse", "natural", "leisure",
-        "water", "waterway", "aeroway", "railway", "amenity", "shop",
-        "tourism", "place", "healthcare", "historic", "osm_type", "osm_id",
-        "addr:street", "addr:housenumber",
-    }
-    props = {k: v for k, v in tags.items() if k in useful}
-    props["osm_type"] = kind
-    props["osm_id"] = element["id"]
-    return {
-        "type": "Feature",
-        "id": f"{kind}/{element['id']}",
-        "properties": props,
-        "geometry": geometry,
-    }
+
+def download_pbf() -> None:
+    print(f"Downloading Republic of the Congo OSM extract: {PBF_URL}", flush=True)
+    response = requests.get(
+        PBF_URL,
+        headers={"User-Agent": "CONGO-LIFE-map-research/0.3 (OpenStreetMap educational game prototype)"},
+        stream=True,
+        timeout=(30, 300),
+    )
+    response.raise_for_status()
+    total = 0
+    with PBF_FILE.open("wb") as target:
+        for chunk in response.iter_content(chunk_size=1024 * 1024):
+            if chunk:
+                target.write(chunk)
+                total += len(chunk)
+                print(f"Downloaded {total / 1024 / 1024:.1f} MiB", flush=True)
+    if total < 1_000_000:
+        raise RuntimeError(f"Downloaded PBF is unexpectedly small ({total} bytes)")
+
 
 def stable_key(feature: dict) -> str:
-    return hashlib.sha256(str(feature["id"]).encode("utf-8")).hexdigest()
+    return hashlib.sha256(str(feature.get("id", "")).encode("utf-8")).hexdigest()
+
 
 def main() -> int:
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    headers = {"User-Agent": "CONGO-LIFE-map-research/0.2 (OpenStreetMap data; educational game prototype)"}
-    payload = None
-    last_error = None
-    transient_statuses = {429, 500, 502, 503, 504}
-
-    for endpoint in OVERPASS_ENDPOINTS:
-        # Retry once on the same instance, then fail over to the next one.
-        for attempt, delay in enumerate((0, 8), start=1):
-            if delay:
-                print(f"Retrying {endpoint} in {delay}s (attempt {attempt}/2)...", flush=True)
-                time.sleep(delay)
-            print(f"Requesting Brazzaville OSM data from {endpoint} (attempt {attempt}/2)...", flush=True)
-            try:
-                response = requests.post(
-                    endpoint, data={"data": CITY_QUERY}, headers=headers, timeout=(20, 240)
-                )
-                if response.status_code in transient_statuses:
-                    raise requests.HTTPError(
-                        f"HTTP {response.status_code} from {endpoint}: {response.text[:300]}",
-                        response=response,
-                    )
-                response.raise_for_status()
-                payload = response.json()
-                break
-            except (requests.Timeout, requests.ConnectionError, requests.HTTPError, ValueError) as exc:
-                last_error = exc
-                print(f"Overpass instance unavailable: {exc}", file=sys.stderr, flush=True)
-                # A non-transient HTTP error usually means the query itself is invalid.
-                if isinstance(exc, requests.HTTPError) and exc.response is not None:
-                    if exc.response.status_code not in transient_statuses:
-                        return 1
-        if payload is not None:
-            break
-
-    if payload is None:
-        print(f"All Overpass instances failed. Last error: {last_error}", file=sys.stderr)
-        return 1
-
-    elements = payload.get("elements", [])
-    if not elements:
-        print("No Brazzaville urban administrative area (admin_level 5-7) was returned. Refusing to use the broad bbox because it can include Kinshasa.", file=sys.stderr)
+    ROOT.joinpath("Assets", "MapData").mkdir(parents=True, exist_ok=True)
+    try:
+        download_pbf()
+        run_osmium(
+            "extract", "-b",
+            f"{WEST},{SOUTH},{EAST},{NORTH}",
+            "-s", "simple", "-o", str(CLIPPED_PBF), "--overwrite", str(PBF_FILE),
+        )
+        run_osmium("export", str(CLIPPED_PBF), "-o", str(RAW_GEOJSON), "--overwrite")
+        raw = json.loads(RAW_GEOJSON.read_text(encoding="utf-8"))
+    except Exception as exc:
+        print(f"Geofabrik/osmium processing failed: {exc}", file=sys.stderr)
         return 1
 
     buildings: list[dict] = []
@@ -164,29 +84,34 @@ def main() -> int:
     roads: list[dict] = []
     pois: list[dict] = []
 
-    for element in elements:
-        feature = feature_from_element(element)
-        if feature is None:
+    for feature in raw.get("features", []):
+        geom = feature.get("geometry") or {}
+        kind = geom.get("type")
+        props = feature.get("properties") or {}
+        tags = {key: value for key, value in props.items() if key in USEFUL_TAGS and value not in (None, "")}
+        if not tags or kind not in {"Point", "LineString", "Polygon"}:
             continue
-        props = feature["properties"]
-        geom = feature["geometry"]
-        if "building" in props and geom["type"] == "Polygon":
-            buildings.append(feature)
-        elif geom["type"] == "Polygon" and any(k in props for k in ("landuse", "natural", "leisure", "water", "aeroway")):
-            areas.append(feature)
-        elif geom["type"] == "LineString" and any(k in props for k in ("highway", "aeroway", "waterway", "railway")):
-            roads.append(feature)
-        elif geom["type"] == "Point" and any(k in props for k in ("amenity", "shop", "tourism", "place", "healthcare", "historic")):
-            pois.append(feature)
+        compact = {
+            "type": "Feature",
+            "id": str(feature.get("id", "")),
+            "properties": tags,
+            "geometry": geom,
+        }
+        if "building" in tags and kind == "Polygon":
+            buildings.append(compact)
+        elif kind == "Polygon" and any(k in tags for k in ("landuse", "natural", "leisure", "water", "aeroway")):
+            areas.append(compact)
+        elif kind == "LineString" and any(k in tags for k in ("highway", "aeroway", "waterway", "railway")):
+            roads.append(compact)
+        elif kind == "Point" and any(k in tags for k in ("amenity", "shop", "tourism", "place", "healthcare", "historic")):
+            pois.append(compact)
 
-    # Deterministic sampling keeps building coverage distributed rather than
-    # taking only the first 12,000 ways returned by Overpass.
     buildings = sorted(buildings, key=stable_key)[:MAX_BUILDINGS]
     areas = sorted(areas, key=stable_key)[:MAX_AREAS]
     roads = sorted(roads, key=stable_key)[:MAX_ROADS]
     pois = sorted(pois, key=stable_key)[:MAX_POIS]
-
     features = buildings + areas + roads + pois
+
     collection = {
         "type": "FeatureCollection",
         "name": "Brazzaville OpenStreetMap prototype extract",
@@ -203,6 +128,7 @@ def main() -> int:
     print(f"File size: {OUTPUT.stat().st_size / 1024 / 1024:.2f} MiB")
     print("Source: © OpenStreetMap contributors. ODbL attribution is required.")
     return 0
+
 
 if __name__ == "__main__":
     raise SystemExit(main())
