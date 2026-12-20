@@ -190,53 +190,77 @@ func _area_material(properties: Dictionary) -> StandardMaterial3D:
 	return area_materials["other"]
 
 func _add_linear_feature(coords: Array, properties: Dictionary) -> void:
+	# Explicit types avoid parser/inference ambiguity across Godot 4 minor versions.
 	if coords.size() < 2:
 		return
-	var feature_type := "road"
-	var road_class := str(properties.get("highway", ""))
-	var width := 3.2
+	var feature_type: String = "road"
+	var road_class: String = str(properties.get("highway", ""))
+	var width: float = 3.2
+
 	if properties.has("waterway"):
 		feature_type = "water"
-		road_class = str(properties["waterway"])
-		width = 2.0 if road_class in ["stream", "drain", "ditch"] else 8.0
+		road_class = str(properties.get("waterway", ""))
+		if road_class in ["stream", "drain", "ditch"]:
+			width = 2.0
+		else:
+			width = 8.0
 	elif properties.has("railway"):
 		feature_type = "rail"
-		road_class = str(properties["railway"])
+		road_class = str(properties.get("railway", ""))
 		width = 2.5
 	elif properties.has("aeroway"):
-		road_class = str(properties["aeroway"])
-		width = 36.0 if road_class == "runway" else (16.0 if road_class == "taxiway" else 8.0)
+		road_class = str(properties.get("aeroway", ""))
+		if road_class == "runway":
+			width = 36.0
+		elif road_class == "taxiway":
+			width = 16.0
+		else:
+			width = 8.0
 	else:
 		match road_class:
-			"motorway", "trunk": width = 11.0
-			"primary": width = 8.0
-			"secondary": width = 6.5
-			"tertiary": width = 5.0
-			"residential", "unclassified": width = 3.6
-			"service": width = 2.5
+			"motorway", "trunk":
+				width = 11.0
+			"primary":
+				width = 8.0
+			"secondary":
+				width = 6.5
+			"tertiary":
+				width = 5.0
+			"residential", "unclassified":
+				width = 3.6
+			"service":
+				width = 2.5
+			_:
+				width = 3.2
+
 	width *= road_width_scale
 	var material: Material = road_material
 	if feature_type == "water":
 		material = water_material
 	elif feature_type == "rail":
 		material = rail_material
+
 	for i in range(coords.size() - 1):
+		if not (coords[i] is Array) or not (coords[i + 1] is Array):
+			continue
 		var a: Array = coords[i]
 		var b: Array = coords[i + 1]
 		if a.size() < 2 or b.size() < 2:
 			continue
-		var start := _to_local(float(a[1]), float(a[0]))
-		var finish := _to_local(float(b[1]), float(b[0]))
-		var delta := finish - start
-		var length := delta.length()
-		if length < 0.5 or length > 250.0:
+		var start_point := _to_local(float(a[1]), float(a[0]))
+		var end_point := _to_local(float(b[1]), float(b[0]))
+		var delta := end_point - start_point
+		var segment_length := delta.length()
+		# Reject malformed or excessively long segments (usually bad source geometry).
+		if segment_length < 0.5 or segment_length > 250.0:
 			continue
+
 		var mesh_instance := MeshInstance3D.new()
 		var mesh := BoxMesh.new()
-		mesh.size = Vector3(width, 0.16, length)
+		mesh.size = Vector3(width, 0.16, segment_length)
 		mesh_instance.mesh = mesh
 		mesh_instance.material_override = material
-		mesh_instance.position = (start + finish) * 0.5 + Vector3.UP * (0.06 if feature_type == "water" else 0.03)
+		mesh_instance.position = (start_point + end_point) * 0.5 + Vector3.UP * (0.06 if feature_type == "water" else 0.03)
 		mesh_instance.rotation.y = atan2(delta.x, delta.z)
 		add_child(mesh_instance)
 
