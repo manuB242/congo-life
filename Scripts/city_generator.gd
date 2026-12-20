@@ -112,7 +112,7 @@ func _build_crosswalks() -> void:
 	# Two pedestrian crossings at the ends of the small commercial block.
 	for crossing_z in [-30.0, 30.0]:
 		for stripe in range(7):
-			var x := -4.5 + float(stripe) * 1.5
+			var x: float = -4.5 + float(stripe) * 1.5
 			_box(self, Vector3(0.85, 0.025, 3.2), Vector3(x, 0.105, crossing_z), materials["white"], "PedestrianCrossingStripe")
 
 func _build_buildings() -> void:
@@ -120,11 +120,11 @@ func _build_buildings() -> void:
 	var shop_mats: Array[Material] = [materials["shop_red"], materials["shop_blue"], materials["shop_green"]]
 	for side in [-1.0, 1.0]:
 		for i in range(BUILDING_Z_POSITIONS.size()):
-			var z := BUILDING_Z_POSITIONS[i]
+			var z: float = float(BUILDING_Z_POSITIONS[i])
 			var height := 6.0 + float((i + (1 if side > 0 else 0)) % 3) * 1.4
 			var depth := 11.0
 			var width := 16.0
-			var x := side * 16.2
+			var x: float = float(side) * 16.2
 			var building := StaticBody3D.new()
 			building.name = "Building_%s_%02d" % ["East" if side > 0 else "West", i + 1]
 			building.position = Vector3(x, 0, z)
@@ -137,7 +137,7 @@ func _build_buildings() -> void:
 			collision.position = Vector3(0, height / 2.0, 0)
 			building.add_child(collision)
 			_box(building, Vector3(depth + 0.25, 0.35, width + 0.25), Vector3(0, height + 0.16, 0), materials["roof"], "RoofParapet")
-			var front := -side
+			var front: float = -float(side)
 			for floor_index in range(1, int(height / 3.0)):
 				for window_index in range(3):
 					var wz := -5.0 + float(window_index) * 5.0
